@@ -1,0 +1,40 @@
+# Planificateur Laravel — COFI-COMPTA (cron artisan schedule:work)
+#
+# Installation (sur le serveur, en root) :
+#   1. Adapter WorkingDirectory, User et le chemin PHP ci-dessous
+#   2. sudo cp deploy/cofi-compta-scheduler.service /etc/systemd/system/
+#   3. sudo systemctl daemon-reload
+#   4. sudo systemctl enable --now cofi-compta-scheduler
+#   5. sudo systemctl status cofi-compta-scheduler
+#
+# Alternative cron (une ligne, si systemd n’est pas utilisé) :
+#   * * * * * www-data cd /var/www/html/Module_FED && php artisan schedule:run >> /dev/null 2>&1
+#
+# Commandes utiles :
+#   sudo systemctl restart cofi-compta-scheduler
+#   sudo journalctl -u cofi-compta-scheduler -f
+#   php artisan schedule:list
+
+[Unit]
+Description=COFI-COMPTA Laravel scheduler
+After=network.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/html/Module_FED
+ExecStart=/usr/bin/php artisan schedule:work
+Restart=always
+RestartSec=5
+Nice=10
+
+Environment=APP_ENV=production
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cofi-compta-scheduler
+
+[Install]
+WantedBy=multi-user.target

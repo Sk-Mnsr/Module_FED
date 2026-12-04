@@ -154,6 +154,15 @@ function roleTitle(roles: RoleChip[]): string {
     return roles.map((role) => role.nom).join(', ');
 }
 
+function initials(name: string): string {
+    return name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('');
+}
+
 function buildParams(page = 1): URLSearchParams {
     const params = new URLSearchParams();
     const search = filters.value.search.trim();
@@ -293,30 +302,40 @@ const submitImport = () => {
     <Head title="Utilisateurs" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6">
+        <div class="flex min-h-0 flex-1 flex-col gap-5 p-4 sm:p-6">
             <section class="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
-                <div class="border-b border-border/80 bg-gradient-to-r from-primary/5 via-card to-transparent px-5 py-4 sm:px-6">
+                <div
+                    class="border-b border-border/80 bg-gradient-to-br from-primary/10 via-card to-slate-50/80 px-5 py-5 sm:px-6 dark:from-primary/15 dark:to-transparent"
+                >
                     <div class="flex flex-wrap items-start justify-between gap-4">
                         <div class="flex items-start gap-3">
-                            <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-                                <Users class="size-5" />
+                            <div
+                                class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"
+                            >
+                                <Users class="size-6" />
                             </div>
                             <div>
-                                <p class="text-[11px] font-semibold uppercase tracking-wider text-primary">Paramétrage</p>
-                                <h1 class="text-xl font-semibold tracking-tight text-foreground">Liste des utilisateurs</h1>
-                                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                                    <span><span class="font-semibold text-foreground">{{ stats.total }}</span> au total</span>
-                                    <span class="text-emerald-700">{{ stats.actifs }} activé{{ stats.actifs > 1 ? 's' : '' }}</span>
-                                    <span>{{ stats.inactifs }} désactivé{{ stats.inactifs > 1 ? 's' : '' }}</span>
+                                <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
+                                    Administration
+                                </p>
+                                <h1 class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                                    Utilisateurs
+                                </h1>
+                                <p class="mt-1 text-sm text-muted-foreground">
+                                    Comptes, rôles et accès à la plateforme.
                                 </p>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <Button variant="outline" class="h-9 border-slate-300" @click="showImportModal = true">
+                            <Button
+                                variant="outline"
+                                class="h-10 border-slate-300 bg-white"
+                                @click="showImportModal = true"
+                            >
                                 <Upload class="mr-2 size-4" />
                                 Importer
                             </Button>
-                            <Button as-child class="h-9">
+                            <Button as-child class="h-10">
                                 <Link href="/users/create" class="inline-flex items-center gap-2">
                                     <Plus class="size-4" />
                                     Nouveau
@@ -324,33 +343,82 @@ const submitImport = () => {
                             </Button>
                         </div>
                     </div>
+
+                    <div class="mt-5 grid gap-2 sm:grid-cols-3">
+                        <div
+                            class="rounded-xl border border-white/70 bg-white/80 px-3.5 py-2.5 backdrop-blur-sm dark:border-border dark:bg-card/70"
+                        >
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Total
+                            </p>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-foreground">
+                                {{ stats.total }}
+                            </p>
+                        </div>
+                        <div
+                            class="rounded-xl border border-emerald-100 bg-emerald-50/90 px-3.5 py-2.5 dark:border-emerald-900 dark:bg-emerald-950/40"
+                        >
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                                Activés
+                            </p>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-emerald-800 dark:text-emerald-200">
+                                {{ stats.actifs }}
+                            </p>
+                        </div>
+                        <div
+                            class="rounded-xl border border-slate-200 bg-slate-50/90 px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-900/40"
+                        >
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                                Désactivés
+                            </p>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                                {{ stats.inactifs }}
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="flex flex-col gap-3 border-b border-border/80 px-4 py-3 sm:px-5 lg:flex-row lg:items-center">
+                <div
+                    class="flex flex-col gap-3 border-b border-border/80 px-4 py-4 sm:px-5 lg:flex-row lg:items-center"
+                >
                     <div class="relative min-w-0 flex-1">
-                        <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        />
                         <Input
                             v-model="filters.search"
                             type="search"
                             placeholder="Nom, fonction, e-mail, IDFLEX, entité…"
-                            :class="[fieldClass, 'pl-9']"
+                            :class="[fieldClass, 'h-10 pl-9']"
                             @keyup.enter="applyFilters"
                         />
                     </div>
-                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-[11rem_10rem_auto] lg:w-auto">
-                        <select v-model="filters.role" :class="selectClass" @change="applyFilters">
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-[12rem_11rem_auto] lg:w-auto">
+                        <select
+                            v-model="filters.role"
+                            :class="[selectClass, 'h-10']"
+                            @change="applyFilters"
+                        >
                             <option value="">Tous les rôles</option>
-                            <option v-for="role in props.roles || []" :key="role.id" :value="String(role.id)">
+                            <option
+                                v-for="role in props.roles || []"
+                                :key="role.id"
+                                :value="String(role.id)"
+                            >
                                 {{ role.nom }}
                             </option>
                         </select>
-                        <select v-model="filters.activation" :class="selectClass" @change="applyFilters">
+                        <select
+                            v-model="filters.activation"
+                            :class="[selectClass, 'h-10']"
+                            @change="applyFilters"
+                        >
                             <option value="">Tous les statuts</option>
                             <option value="1">Activés</option>
                             <option value="0">Désactivés</option>
                         </select>
                         <div class="flex gap-2">
-                            <Button type="button" class="h-9" @click="applyFilters">
+                            <Button type="button" class="h-10" @click="applyFilters">
                                 <Search class="mr-2 size-4" />
                                 Chercher
                             </Button>
@@ -358,7 +426,7 @@ const submitImport = () => {
                                 v-if="hasFilters"
                                 type="button"
                                 variant="outline"
-                                class="h-9 border-slate-300"
+                                class="h-10 border-slate-300"
                                 @click="resetFilters"
                             >
                                 <RotateCcw class="size-4" />
@@ -369,121 +437,216 @@ const submitImport = () => {
 
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[68rem] text-sm">
-                        <thead class="border-b border-border/80 bg-muted/40 text-left text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                        <thead
+                            class="border-b border-border/80 bg-muted/40 text-left text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                        >
                             <tr>
-                                <th class="px-4 py-2.5 sm:px-5">
-                                    <button type="button" class="inline-flex items-center gap-1" @click="toggleSort('name')">
+                                <th class="px-4 py-3 sm:px-5">
+                                    <button
+                                        type="button"
+                                        class="inline-flex items-center gap-1"
+                                        @click="toggleSort('name')"
+                                    >
                                         Utilisateur
-                                        <ChevronUp v-if="sortColumn === 'name' && sortDirection === 'asc'" class="size-3.5" />
-                                        <ChevronDown v-else-if="sortColumn === 'name'" class="size-3.5" />
+                                        <ChevronUp
+                                            v-if="sortColumn === 'name' && sortDirection === 'asc'"
+                                            class="size-3.5"
+                                        />
+                                        <ChevronDown
+                                            v-else-if="sortColumn === 'name'"
+                                            class="size-3.5"
+                                        />
                                     </button>
                                 </th>
-                                <th class="px-3 py-2.5">
-                                    <button type="button" class="inline-flex items-center gap-1" @click="toggleSort('fonction')">
+                                <th class="px-3 py-3">
+                                    <button
+                                        type="button"
+                                        class="inline-flex items-center gap-1"
+                                        @click="toggleSort('fonction')"
+                                    >
                                         Fonction
-                                        <ChevronUp v-if="sortColumn === 'fonction' && sortDirection === 'asc'" class="size-3.5" />
-                                        <ChevronDown v-else-if="sortColumn === 'fonction'" class="size-3.5" />
+                                        <ChevronUp
+                                            v-if="sortColumn === 'fonction' && sortDirection === 'asc'"
+                                            class="size-3.5"
+                                        />
+                                        <ChevronDown
+                                            v-else-if="sortColumn === 'fonction'"
+                                            class="size-3.5"
+                                        />
                                     </button>
                                 </th>
-                                <th class="px-3 py-2.5">
-                                    <button type="button" class="inline-flex items-center gap-1" @click="toggleSort('idflex')">
+                                <th class="px-3 py-3">
+                                    <button
+                                        type="button"
+                                        class="inline-flex items-center gap-1"
+                                        @click="toggleSort('idflex')"
+                                    >
                                         IDFLEX
-                                        <ChevronUp v-if="sortColumn === 'idflex' && sortDirection === 'asc'" class="size-3.5" />
-                                        <ChevronDown v-else-if="sortColumn === 'idflex'" class="size-3.5" />
+                                        <ChevronUp
+                                            v-if="sortColumn === 'idflex' && sortDirection === 'asc'"
+                                            class="size-3.5"
+                                        />
+                                        <ChevronDown
+                                            v-else-if="sortColumn === 'idflex'"
+                                            class="size-3.5"
+                                        />
                                     </button>
                                 </th>
-                                <th class="px-3 py-2.5">
-                                    <button type="button" class="inline-flex items-center gap-1" @click="toggleSort('email')">
+                                <th class="px-3 py-3">
+                                    <button
+                                        type="button"
+                                        class="inline-flex items-center gap-1"
+                                        @click="toggleSort('email')"
+                                    >
                                         E-mail
-                                        <ChevronUp v-if="sortColumn === 'email' && sortDirection === 'asc'" class="size-3.5" />
-                                        <ChevronDown v-else-if="sortColumn === 'email'" class="size-3.5" />
+                                        <ChevronUp
+                                            v-if="sortColumn === 'email' && sortDirection === 'asc'"
+                                            class="size-3.5"
+                                        />
+                                        <ChevronDown
+                                            v-else-if="sortColumn === 'email'"
+                                            class="size-3.5"
+                                        />
                                     </button>
                                 </th>
-                                <th class="px-3 py-2.5">Entité</th>
-                                <th class="px-3 py-2.5">Rôles</th>
-                                <th class="px-3 py-2.5">Statut</th>
-                                <th class="px-4 py-2.5 text-right sm:px-5">Actions</th>
+                                <th class="px-3 py-3">Entité</th>
+                                <th class="px-3 py-3">Rôles</th>
+                                <th class="px-3 py-3">Statut</th>
+                                <th class="px-4 py-3 text-right sm:px-5">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border/70">
-                            <tr v-for="user in users.data" :key="user.id" class="hover:bg-muted/30">
-                                <td class="px-4 py-2.5 sm:px-5">
-                                    <p class="truncate font-medium whitespace-nowrap text-foreground">{{ user.name }}</p>
+                            <tr
+                                v-for="user in users.data"
+                                :key="user.id"
+                                class="transition-colors hover:bg-muted/35"
+                            >
+                                <td class="px-4 py-3 sm:px-5">
+                                    <div class="flex min-w-0 items-center gap-3">
+                                        <span
+                                            class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-[11px] font-bold text-primary"
+                                        >
+                                            {{ initials(user.name) }}
+                                        </span>
+                                        <p
+                                            class="truncate font-semibold whitespace-nowrap text-foreground"
+                                        >
+                                            {{ user.name }}
+                                        </p>
+                                    </div>
                                 </td>
-                                <td class="max-w-[12rem] px-3 py-2.5">
-                                    <p class="truncate whitespace-nowrap text-muted-foreground" :title="user.fonction || ''">
+                                <td class="max-w-[12rem] px-3 py-3">
+                                    <p
+                                        class="truncate whitespace-nowrap text-muted-foreground"
+                                        :title="user.fonction || ''"
+                                    >
                                         {{ user.fonction || '—' }}
                                     </p>
                                 </td>
-                                <td class="px-3 py-2.5 font-medium whitespace-nowrap tabular-nums text-foreground">
+                                <td
+                                    class="px-3 py-3 font-mono text-xs font-medium whitespace-nowrap text-foreground"
+                                >
                                     {{ user.matricule || '—' }}
                                 </td>
-                                <td class="max-w-[16rem] px-3 py-2.5">
-                                    <p class="truncate whitespace-nowrap" :title="user.email">{{ user.email }}</p>
+                                <td class="max-w-[16rem] px-3 py-3">
+                                    <p class="truncate whitespace-nowrap" :title="user.email">
+                                        {{ user.email }}
+                                    </p>
                                 </td>
-                                <td class="max-w-[12rem] px-3 py-2.5">
-                                    <p class="truncate whitespace-nowrap" :title="user.agence ? `${user.agence.code} · ${user.agence.nom}` : ''">
+                                <td class="max-w-[12rem] px-3 py-3">
+                                    <p
+                                        class="truncate whitespace-nowrap"
+                                        :title="
+                                            user.agence
+                                                ? `${user.agence.code} · ${user.agence.nom}`
+                                                : ''
+                                        "
+                                    >
                                         {{ entiteLabel(user) }}
                                     </p>
                                 </td>
-                                <td class="px-3 py-2.5">
-                                    <div class="flex flex-nowrap items-center gap-1" :title="roleTitle(user.roles)">
+                                <td class="px-3 py-3">
+                                    <div
+                                        class="flex flex-nowrap items-center gap-1"
+                                        :title="roleTitle(user.roles)"
+                                    >
                                         <span
                                             v-for="role in user.roles.slice(0, 2)"
                                             :key="role.id"
-                                            class="max-w-[9rem] truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary ring-1 ring-primary/20"
+                                            class="max-w-[9rem] truncate rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-700 ring-1 ring-slate-200/80 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700"
                                         >
                                             {{ role.nom }}
                                         </span>
                                         <span
                                             v-if="user.roles.length > 2"
-                                            class="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground"
+                                            class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground"
                                         >
                                             +{{ user.roles.length - 2 }}
                                         </span>
-                                        <span v-if="user.roles.length === 0" class="text-xs text-muted-foreground italic">Aucun rôle</span>
+                                        <span
+                                            v-if="user.roles.length === 0"
+                                            class="text-xs text-muted-foreground italic"
+                                        >
+                                            Aucun rôle
+                                        </span>
                                     </div>
                                 </td>
-                                <td class="px-3 py-2.5">
+                                <td class="px-3 py-3">
                                     <span
                                         class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
-                                        :class="user.activated
-                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                            : 'border-slate-200 bg-slate-50 text-slate-600'"
+                                        :class="
+                                            user.activated
+                                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200'
+                                                : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                                        "
                                     >
                                         <Unlock v-if="user.activated" class="size-3.5" />
                                         <Lock v-else class="size-3.5" />
                                         {{ user.activated ? 'Activé' : 'Désactivé' }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-2 sm:px-5">
+                                <td class="px-4 py-2.5 sm:px-5">
                                     <div class="flex justify-end">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger as-child>
                                                 <button
                                                     type="button"
-                                                    class="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                    class="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                                                     aria-label="Actions"
                                                 >
                                                     <MoreHorizontal class="size-4" />
                                                 </button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end" class="w-48">
-                                                <DropdownMenuItem class="text-sm" @click="router.visit(`/users/${user.id}`)">
+                                                <DropdownMenuItem
+                                                    class="text-sm"
+                                                    @click="router.visit(`/users/${user.id}`)"
+                                                >
                                                     <Eye class="size-4" />
                                                     Voir
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem class="text-sm" @click="router.visit(`/users/${user.id}/edit`)">
+                                                <DropdownMenuItem
+                                                    class="text-sm"
+                                                    @click="router.visit(`/users/${user.id}/edit`)"
+                                                >
                                                     <Pencil class="size-4" />
                                                     Modifier
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem class="text-sm" @click="askToggle(user)">
+                                                <DropdownMenuItem
+                                                    class="text-sm"
+                                                    @click="askToggle(user)"
+                                                >
                                                     <Lock v-if="user.activated" class="size-4" />
                                                     <Unlock v-else class="size-4" />
-                                                    {{ user.activated ? 'Désactiver' : 'Activer' }}
+                                                    {{
+                                                        user.activated ? 'Désactiver' : 'Activer'
+                                                    }}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
-                                                <DropdownMenuItem class="text-sm text-red-600 focus:text-red-600" @click="askDelete(user)">
+                                                <DropdownMenuItem
+                                                    class="text-sm text-red-600 focus:text-red-600"
+                                                    @click="askDelete(user)"
+                                                >
                                                     <Trash2 class="size-4" />
                                                     Supprimer
                                                 </DropdownMenuItem>
@@ -493,8 +656,14 @@ const submitImport = () => {
                                 </td>
                             </tr>
                             <tr v-if="users.data.length === 0">
-                                <td colspan="8" class="px-5 py-10 text-center text-sm text-muted-foreground">
-                                    Aucun utilisateur ne correspond à ces critères.
+                                <td colspan="8" class="px-5 py-14 text-center">
+                                    <Users class="mx-auto mb-3 size-8 text-slate-300" />
+                                    <p class="text-sm font-medium text-foreground">
+                                        Aucun utilisateur trouvé
+                                    </p>
+                                    <p class="mt-1 text-sm text-muted-foreground">
+                                        Aucun compte ne correspond à ces critères.
+                                    </p>
                                 </td>
                             </tr>
                         </tbody>

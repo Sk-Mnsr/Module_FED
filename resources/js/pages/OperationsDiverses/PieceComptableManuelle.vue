@@ -23,6 +23,7 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { odFileTooLarge } from '@/lib/odUpload';
+import AgenceCombobox from '@/components/AgenceCombobox.vue';
 import OdActionIcon from '@/components/OdActionIcon.vue';
 
 type OdLigne = {
@@ -526,16 +527,13 @@ function formatBytes(size: number): string {
                                         <Label class="text-xs font-medium text-muted-foreground">
                                             Agence <span class="text-red-600">*</span>
                                         </Label>
-                                        <select v-model="ligne.code_agence" :class="selectClass">
-                                            <option value="">Agence</option>
-                                            <option
-                                                v-for="a in agences"
-                                                :key="a.id"
-                                                :value="a.code"
-                                            >
-                                                {{ a.code }} — {{ a.nom }}
-                                            </option>
-                                        </select>
+                                        <AgenceCombobox
+                                            :id="`agence-${index}`"
+                                            v-model="ligne.code_agence"
+                                            :options="agences ?? []"
+                                            placeholder="Code ou nom…"
+                                            :input-class="[fieldClass, 'h-9'].join(' ')"
+                                        />
                                         <InputError :message="ligneError(index, 'code_agence')" />
                                     </div>
                                     <div class="space-y-1.5">
