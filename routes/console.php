@@ -13,3 +13,9 @@ Schedule::command('flexcube:sync-apporteurs')
     ->withoutOverlapping(25)
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/flexcube-sync-apporteurs.log'));
+
+Schedule::command('flexcube:sync-prets')
+    ->dailyAt('06:00')
+    ->withoutOverlapping(120)
+    ->onOneServer()
+    ->appendOutputTo(storage_path('logs/flexcube-sync-prets.log'));

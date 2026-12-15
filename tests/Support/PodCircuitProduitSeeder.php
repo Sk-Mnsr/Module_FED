@@ -1,6 +1,6 @@
 <?php
 
-namespace Database\Seeders;
+namespace Tests\Support;
 
 use App\Models\PodProduit;
 use App\Models\PodProduitChamp;
@@ -11,11 +11,11 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Produit « Libération PEP / dépôt de garantie / mainlevée » (cahier des charges PEP-DEPOT).
+ * Produit fictif à 5 écrans et 4 rôles, réservé aux tests du circuit de validation.
  */
-class PodPepDepotSeeder extends Seeder
+class PodCircuitProduitSeeder extends Seeder
 {
-    private const CODE = 'PEP-DEP';
+    public const CODE = 'TEST-CIRCUIT';
 
     private const ROLES = [
         ['slug' => 'pep_agence', 'nom' => 'Agence / CAF', 'description' => 'Crée les demandes de libération PEP / dépôt de garantie'],

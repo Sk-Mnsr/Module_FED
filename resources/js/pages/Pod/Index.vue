@@ -156,20 +156,21 @@ const totalLabel = computed(() => {
                 </div>
 
                 <!-- Réglages du module -->
-                <form
+                <div
                     v-if="reglageOuvert"
-                    class="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5"
-                    @submit.prevent="saveTaux"
+                    class="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5"
                 >
-                    <div class="space-y-1.5">
-                        <label class="text-sm font-medium text-slate-700">TAF par défaut (%)</label>
-                        <Input v-model="tauxForm.taux_taf_defaut" type="number" step="0.01" min="0" class="h-10 w-28" />
-                    </div>
-                    <Button type="submit" class="h-10" :disabled="tauxForm.processing">Enregistrer</Button>
-                    <p class="pb-2.5 text-xs text-slate-500">
-                        Appliquée aux produits qui n’ont pas fixé leur propre taxe.
-                    </p>
-                </form>
+                    <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveTaux">
+                        <div class="space-y-1.5">
+                            <label class="text-sm font-medium text-slate-700">TAF par défaut (%)</label>
+                            <Input v-model="tauxForm.taux_taf_defaut" type="number" step="0.01" min="0" class="h-10 w-28" />
+                        </div>
+                        <Button type="submit" class="h-10" :disabled="tauxForm.processing">Enregistrer</Button>
+                        <p class="pb-2.5 text-xs text-slate-500">
+                            Appliquée aux produits qui n’ont pas fixé leur propre taxe.
+                        </p>
+                    </form>
+                </div>
 
                 <!-- Filtres -->
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

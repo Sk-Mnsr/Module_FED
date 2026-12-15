@@ -16,13 +16,14 @@ use App\Support\PodFraisCalculator;
 use App\Support\PodOperationCircuit;
 use App\Support\PodProduitWorkflow;
 use App\Support\PodRechercheFlexcube;
+use App\Support\PodRegles;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -239,6 +240,10 @@ class PodOperationController extends Controller
         $champsSaisis = $recherche['saisies'];
         $validated = array_merge($validated, $recherche['systeme']);
 
+        if ($violations = PodRegles::violations($produit, $champsSaisis)) {
+            return redirect()->back()->withInput()->withErrors(['calcul' => implode(' ', array_column($violations, 'message'))]);
+        }
+
         if (trim((string) ($validated['compte_client'] ?? '')) === '' && $produit->mode_frais !== PodProduit::MODE_GRATUIT) {
             return redirect()->back()->withInput()->withErrors(['compte_client' => 'Le compte client est obligatoire.']);
         }
@@ -285,6 +290,7 @@ class PodOperationController extends Controller
                     'frais_saisi' => $validated['frais_saisi'] ?? null,
                     'constantes' => $constantes,
                     'solde_apres_frais' => $this->soldeApresFrais($champsSaisis, (float) $calc['total_client']),
+                    'controles' => array_values(array_filter([PodRegles::instantane($produit, $champsSaisis, $premiere['libelle'])])),
                 ],
                 'champs_saisis' => $champsSaisis,
                 'statut' => PodOperation::STATUT_EN_COURS,
@@ -470,25 +476,60 @@ class PodOperationController extends Controller
         $dernier = $index === count($steps) - 1;
         $fichiers = $this->fichiersParCode($request);
 
+        $champsEtape = PodOperationCircuit::champsForStep($produit, $step);
         try {
-            $champsEtape = PodOperationCircuit::champsForStep($produit, $step);
             $nouveaux = PodChampSaisie::validateChamps(
                 $champsEtape,
                 $validated['champs_saisis'] ?? [],
                 $fichiers,
                 $this->nomsPiecesExistantes($operation),
             );
-            $recherche = $this->recherches->appliquer(
-                $produit,
-                $champsEtape,
-                array_merge($operation->champs_saisis ?? [], $nouveaux),
-            );
         } catch (ValidationException $e) {
             return redirect()->back()->withErrors($e->errors());
         }
 
+        $champsRecherche = PodRegles::rafraichir($produit)
+            ? collect(array_slice($steps, 0, $index + 1))
+                ->flatMap(fn (array $s) => PodOperationCircuit::champsForStep($produit, $s))
+                ->values()
+            : $champsEtape;
+
+        try {
+            $recherche = $this->recherches->appliquer(
+                $produit,
+                $champsRecherche,
+                array_merge($operation->champs_saisis ?? [], $nouveaux),
+            );
+        } catch (ValidationException $e) {
+            return redirect()->back()
+                ->withErrors($e->errors())
+                ->with('error', 'Contrôle Flexcube impossible : '.collect($e->errors())->flatten()->first());
+        }
+
         $champsSaisis = $recherche['saisies'];
         $detail = $operation->calcul_detail ?? [];
+        if ($instantane = PodRegles::instantane($produit, $champsSaisis, $step['libelle'])) {
+            $detail['controles'] = [...($detail['controles'] ?? []), $instantane];
+        }
+
+        if ($violations = PodRegles::violations($produit, $champsSaisis, $operation)) {
+            $message = implode(' ', array_column($violations, 'message'));
+            if (! in_array(true, array_column($violations, 'suspendre'), true)) {
+                return redirect()->back()->with('error', $message);
+            }
+
+            DB::transaction(function () use ($operation, $step, $user, $message, $champsSaisis, $detail) {
+                PodOperationCircuit::log($operation, PodOperationEtape::ACTION_SUSPENDUE, $step, $user, $message);
+                $operation->update([
+                    'statut' => PodOperation::STATUT_SUSPENDUE,
+                    'motif_decision' => $message,
+                    'champs_saisis' => $champsSaisis,
+                    'calcul_detail' => $detail,
+                ]);
+            });
+
+            return redirect()->back()->with('error', 'Dossier suspendu automatiquement : '.$message);
+        }
 
         if ($dernier) {
             $placeholder = $operation->lignes->contains(fn ($l) => (bool) preg_match('/X{3,}/i', (string) $l->compte));
@@ -601,11 +642,22 @@ class PodOperationController extends Controller
             return redirect()->back()->withErrors($e->errors());
         }
 
-        DB::transaction(function () use ($operation, $premiere, $nouveaux, $fichiers, $user, $validated) {
+        $saisies = array_merge($operation->champs_saisis ?? [], $nouveaux);
+        if ($violations = PodRegles::violations($operation->produit, $saisies, $operation, reprise: true)) {
+            return redirect()->back()->with('error', 'Reprise impossible : '.implode(' ', array_column($violations, 'message')));
+        }
+
+        $detail = $operation->calcul_detail ?? [];
+        if ($instantane = PodRegles::instantane($operation->produit, $saisies, 'Reprise')) {
+            $detail['controles'] = [...($detail['controles'] ?? []), $instantane];
+        }
+
+        DB::transaction(function () use ($operation, $premiere, $saisies, $detail, $fichiers, $user, $validated) {
             $this->storePieces($operation, $premiere['index'], $fichiers, $user);
             PodOperationCircuit::log($operation, PodOperationEtape::ACTION_REPRISE, $premiere, $user, $validated['commentaire'] ?? null);
             $operation->update([
-                'champs_saisis' => array_merge($operation->champs_saisis ?? [], $nouveaux),
+                'champs_saisis' => $saisies,
+                'calcul_detail' => $detail,
                 'statut' => PodOperation::STATUT_EN_COURS,
                 'motif_decision' => null,
             ]);
@@ -812,7 +864,7 @@ class PodOperationController extends Controller
             PodProduitChamp::TYPE_NUMERIQUE => is_numeric($valeur)
                 ? number_format((float) $valeur, (int) (($champ->options ?? [])['decimales'] ?? 2), ',', ' ')
                 : $valeur,
-            PodProduitChamp::TYPE_DATE => \Illuminate\Support\Carbon::parse((string) $valeur)->format('d/m/Y'),
+            PodProduitChamp::TYPE_DATE => Carbon::parse((string) $valeur)->format('d/m/Y'),
             default => $valeur,
         };
     }

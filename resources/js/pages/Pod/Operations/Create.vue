@@ -359,12 +359,65 @@ const champsLecture = (champs: ChampDef[]) => champs.filter((c) => c.gris && !c.
 const champsEditables = (champs: ChampDef[]) => champs.filter((c) => !c.gris && !c.options?.recherche);
 const champsAvecRecherche = (champs: ChampDef[]) => champs.filter((c) => !!c.options?.recherche);
 
+/** Regroupe les champs lecture seule par options.section (ordre d’apparition conservé). */
+const sectionsLecture = (champs: ChampDef[]) => {
+    const list = champsLecture(champs);
+    const map = new Map<string, ChampDef[]>();
+    for (const c of list) {
+        const key = String(c.options?.section ?? '').trim() || '_';
+        const bucket = map.get(key) ?? [];
+        bucket.push(c);
+        map.set(key, bucket);
+    }
+    return [...map.entries()].map(([key, items]) => ({
+        key,
+        libelle: key === '_' ? null : key,
+        champs: items,
+    }));
+};
+
+const sectionsEditables = (champs: ChampDef[]) => {
+    const list = champsEditables(champs);
+    const map = new Map<string, ChampDef[]>();
+    for (const c of list) {
+        const key = String(c.options?.section ?? '').trim() || '_';
+        const bucket = map.get(key) ?? [];
+        bucket.push(c);
+        map.set(key, bucket);
+    }
+    return [...map.entries()].map(([key, items]) => ({
+        key,
+        libelle: key === '_' ? null : key,
+        champs: items,
+    }));
+};
+
 const valeurLecture = (c: ChampDef) => {
     const v = form.champs_saisis[c.code];
     if (v === null || v === undefined || v === '') return '—';
     if (c.type === 'numerique' && !Number.isNaN(Number(v))) return Number(v).toLocaleString('fr-FR');
     return String(v);
 };
+
+const tonLecture = (c: ChampDef): 'ok' | 'alerte' | null => {
+    const v = form.champs_saisis[c.code];
+    const vide = v === null || v === undefined || v === '';
+    const alerte = c.options?.alerte_si;
+    if (!vide && alerte) {
+        const enAlerte = alerte === '>0' ? Number(v) > 0 : alerte.includes(String(v));
+        if (enAlerte) return 'alerte';
+    }
+    if (c.code === 'SOLDE_NET') return 'ok';
+    return c.options?.mise_en_avant && !vide ? 'ok' : null;
+};
+
+const alertesBloquantes = computed(() =>
+    dynamiquesChamps.value.filter((c) => Array.isArray(c.options?.alerte_si) && tonLecture(c) === 'alerte'),
+);
+
+const tonCellule = { ok: 'bg-emerald-50', alerte: 'bg-rose-50' } as const;
+const tonTitre = { ok: 'text-emerald-700', alerte: 'text-rose-700' } as const;
+const tonValeur = { ok: 'font-bold tabular-nums text-emerald-700', alerte: 'font-bold tabular-nums text-rose-700' } as const;
 
 /** Solde net − (encours global dû + frais TTC) ; négatif = montant que le client doit compléter. */
 const soldeApresFrais = computed(() => {
@@ -448,8 +501,8 @@ const rechercher = async (champ: ChampDef) => {
         if (systeme.compte_client) form.compte_client = systeme.compte_client;
         if (systeme.code_agence) form.code_agence = systeme.code_agence;
         if (systeme.nom_client) form.nom_client = systeme.nom_client;
-        const titulaire = systeme.nom_client || (data.valeurs?.COMPTE as string | undefined);
-        const agence = data.valeurs?.AGENCE as string | undefined;
+        const titulaire = systeme.nom_client || (data.valeurs?.NOM_CLIENT as string | undefined);
+        const agence = (data.valeurs?.NOM_AGENCE as string | undefined) || (data.valeurs?.AGENCE as string | undefined);
         recherches[champ.code] = {
             loading: false,
             error: null,
@@ -755,105 +808,151 @@ const submit = () => {
                                         <p v-else-if="rechercheFaite(c.code)" class="flex items-center gap-1.5 text-sm text-emerald-700">
                                             <CheckCircle2 class="h-4 w-4 shrink-0" />
                                             <span>
-                                                Compte vérifié<template v-if="recherches[c.code]?.resume"> :
+                                                Dossier trouvé<template v-if="recherches[c.code]?.resume"> :
                                                     <strong class="font-semibold">{{ recherches[c.code]?.resume }}</strong></template>
                                             </span>
                                         </p>
                                         <p v-else class="text-xs text-slate-500">
-                                            Lancez la recherche pour récupérer les informations du compte.
+                                            Lancez la recherche pour récupérer les informations.
                                         </p>
                                     </div>
 
-                                    <!-- Informations en lecture seule -->
-                                    <dl
-                                        v-if="champsLecture(group.champs).length"
-                                        class="grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-3"
-                                    >
+                                    <!-- Informations en lecture seule, par section -->
+                                    <div v-if="sectionsLecture(group.champs).length" class="space-y-4">
                                         <div
-                                            v-for="c in champsLecture(group.champs)"
-                                            :key="c.code"
-                                            class="px-4 py-3"
-                                            :class="c.code === 'SOLDE_NET' ? 'bg-emerald-50' : 'bg-slate-50/80'"
+                                            v-for="sec in sectionsLecture(group.champs)"
+                                            :key="`${group.code}-${sec.key}`"
+                                            class="space-y-2"
                                         >
-                                            <dt
-                                                class="text-[11px] font-medium tracking-wide uppercase"
-                                                :class="c.code === 'SOLDE_NET' ? 'text-emerald-700' : 'text-slate-500'"
+                                            <p
+                                                v-if="sec.libelle"
+                                                class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase"
                                             >
-                                                {{ c.libelle }}
-                                            </dt>
-                                            <dd
-                                                class="mt-1 truncate text-sm"
-                                                :class="
-                                                    valeurLecture(c) === '—'
-                                                        ? 'font-semibold text-slate-300'
-                                                        : c.code === 'SOLDE_NET'
-                                                          ? 'font-bold tabular-nums text-emerald-700'
-                                                          : 'font-semibold text-slate-900'
-                                                "
-                                                :title="valeurLecture(c)"
+                                                {{ sec.libelle }}
+                                            </p>
+                                            <dl
+                                                class="grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-3"
                                             >
-                                                {{ valeurLecture(c) }}
-                                            </dd>
+                                                <div
+                                                    v-for="c in sec.champs"
+                                                    :key="c.code"
+                                                    class="px-4 py-3"
+                                                    :class="tonLecture(c) ? tonCellule[tonLecture(c)!] : 'bg-slate-50/80'"
+                                                >
+                                                    <dt
+                                                        class="text-[11px] font-medium tracking-wide uppercase"
+                                                        :class="tonLecture(c) ? tonTitre[tonLecture(c)!] : 'text-slate-500'"
+                                                    >
+                                                        {{ c.libelle }}
+                                                    </dt>
+                                                    <dd
+                                                        class="mt-1 truncate text-sm"
+                                                        :class="
+                                                            valeurLecture(c) === '—'
+                                                                ? 'font-semibold text-slate-300'
+                                                                : tonLecture(c)
+                                                                  ? tonValeur[tonLecture(c)!]
+                                                                  : 'font-semibold text-slate-900'
+                                                        "
+                                                        :title="valeurLecture(c)"
+                                                    >
+                                                        {{ valeurLecture(c) }}
+                                                    </dd>
+                                                </div>
+                                                <div
+                                                    v-if="
+                                                        soldeApresFrais &&
+                                                        sec.champs.some((c) => c.code === 'SOLDE_NET')
+                                                    "
+                                                    class="px-4 py-3"
+                                                    :class="
+                                                        !soldeApresFrais.disponible
+                                                            ? 'bg-slate-50/80'
+                                                            : soldeApresFrais.valeur < 0
+                                                              ? 'bg-rose-50'
+                                                              : 'bg-emerald-50'
+                                                    "
+                                                >
+                                                    <dt
+                                                        class="text-[11px] font-medium tracking-wide uppercase"
+                                                        :class="
+                                                            !soldeApresFrais.disponible
+                                                                ? 'text-slate-500'
+                                                                : soldeApresFrais.valeur < 0
+                                                                  ? 'text-rose-700'
+                                                                  : 'text-emerald-700'
+                                                        "
+                                                    >
+                                                        {{
+                                                            soldeApresFrais.disponible && soldeApresFrais.valeur < 0
+                                                                ? 'Montant à compléter'
+                                                                : 'Solde après frais'
+                                                        }}
+                                                    </dt>
+                                                    <dd
+                                                        v-if="soldeApresFrais.disponible"
+                                                        class="mt-1 text-sm font-bold tabular-nums"
+                                                        :class="
+                                                            soldeApresFrais.valeur < 0
+                                                                ? 'text-rose-700'
+                                                                : 'text-emerald-700'
+                                                        "
+                                                    >
+                                                        {{ Math.abs(soldeApresFrais.valeur).toLocaleString('fr-FR') }}
+                                                    </dd>
+                                                    <dd v-else class="mt-1 text-sm font-semibold text-slate-300">—</dd>
+                                                </div>
+                                            </dl>
                                         </div>
-                                        <div
-                                            v-if="soldeApresFrais && champsLecture(group.champs).some((c) => c.code === 'SOLDE_NET')"
-                                            class="px-4 py-3"
-                                            :class="
-                                                !soldeApresFrais.disponible
-                                                    ? 'bg-slate-50/80'
-                                                    : soldeApresFrais.valeur < 0
-                                                      ? 'bg-rose-50'
-                                                      : 'bg-emerald-50'
-                                            "
-                                        >
-                                            <dt
-                                                class="text-[11px] font-medium tracking-wide uppercase"
-                                                :class="
-                                                    !soldeApresFrais.disponible
-                                                        ? 'text-slate-500'
-                                                        : soldeApresFrais.valeur < 0
-                                                          ? 'text-rose-700'
-                                                          : 'text-emerald-700'
-                                                "
-                                            >
-                                                {{ soldeApresFrais.disponible && soldeApresFrais.valeur < 0 ? 'Montant à compléter' : 'Solde après frais' }}
-                                            </dt>
-                                            <dd
-                                                v-if="soldeApresFrais.disponible"
-                                                class="mt-1 text-sm font-bold tabular-nums"
-                                                :class="soldeApresFrais.valeur < 0 ? 'text-rose-700' : 'text-emerald-700'"
-                                            >
-                                                {{ Math.abs(soldeApresFrais.valeur).toLocaleString('fr-FR') }}
-                                            </dd>
-                                            <dd v-else class="mt-1 text-sm font-semibold text-slate-300">—</dd>                                        </div>
-                                    </dl>
+                                    </div>
 
                                     <!-- Champs à saisir (+ montant demandé sur le dernier groupe) -->
                                     <div
                                         v-if="champsEditables(group.champs).length || (needsMontant && gi === champsParEcran.length - 1)"
-                                        class="grid items-start gap-4 sm:grid-cols-2"
+                                        class="space-y-4"
                                     >
-                                        <DynamicFieldInput
-                                            v-for="c in champsEditables(group.champs)"
-                                            :key="c.code"
-                                            :champ="c"
-                                            :model-value="form.champs_saisis[c.code] ?? null"
-                                            :input-class="fieldClass"
-                                            :error="(form.errors as Record<string, string>)[`champs_saisis.${c.code}`]"
-                                            @update:model-value="(v) => (form.champs_saisis[c.code] = v)"
-                                            @files="(files) => (form.fichiers[c.code] = files)"
-                                        />
-                                        <div v-if="needsMontant && gi === champsParEcran.length - 1" class="space-y-1.5">
-                                            <Label class="text-slate-700">Montant demandé <span class="text-destructive">*</span></Label>
-                                            <Input
-                                                v-model="form.montant_demande"
-                                                type="number"
-                                                step="1"
-                                                min="0"
-                                                required
-                                                :class="fieldClass"
-                                                placeholder="Ex. 2 500 000"
-                                            />
+                                        <div
+                                            v-for="sec in sectionsEditables(group.champs)"
+                                            :key="`edit-${group.code}-${sec.key}`"
+                                            class="space-y-2"
+                                        >
+                                            <p
+                                                v-if="sec.libelle"
+                                                class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase"
+                                            >
+                                                {{ sec.libelle }}
+                                            </p>
+                                            <div class="grid items-start gap-4 sm:grid-cols-2">
+                                                <DynamicFieldInput
+                                                    v-for="c in sec.champs"
+                                                    :key="c.code"
+                                                    :champ="c"
+                                                    :model-value="form.champs_saisis[c.code] ?? null"
+                                                    :input-class="fieldClass"
+                                                    :error="(form.errors as Record<string, string>)[`champs_saisis.${c.code}`]"
+                                                    @update:model-value="(v) => (form.champs_saisis[c.code] = v)"
+                                                    @files="(files) => (form.fichiers[c.code] = files)"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div
+                                            v-if="needsMontant && gi === champsParEcran.length - 1"
+                                            class="grid items-start gap-4 sm:grid-cols-2"
+                                        >
+                                            <div class="space-y-1.5">
+                                                <Label class="text-slate-700">
+                                                    Montant demandé <span class="text-destructive">*</span>
+                                                </Label>
+                                                <Input
+                                                    v-model="form.montant_demande"
+                                                    type="number"
+                                                    step="1"
+                                                    min="0"
+                                                    required
+                                                    :class="fieldClass"
+                                                    placeholder="Ex. 2 500 000"
+                                                />
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -897,9 +996,26 @@ const submit = () => {
                                     Aucun champ n’est paramétré sur le premier écran de ce produit.
                                 </p>
 
-                                <p v-if="(form.errors as Record<string, string>).calcul" class="text-sm text-destructive">
-                                    {{ (form.errors as Record<string, string>).calcul }}
-                                </p>
+                                <div
+                                    v-if="alertesBloquantes.length && !(form.errors as Record<string, string>).calcul"
+                                    class="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-3 text-sm text-rose-900"
+                                >
+                                    <CircleAlert class="mt-0.5 h-4 w-4 shrink-0" />
+                                    <span>
+                                        <template v-for="(c, i) in alertesBloquantes" :key="c.code">
+                                            <template v-if="i">, </template><strong>{{ c.libelle }} : {{ valeurLecture(c) }}</strong>
+                                        </template>
+                                        — la demande sera refusée tant que la situation n’est pas régularisée.
+                                    </span>
+                                </div>
+
+                                <div
+                                    v-if="(form.errors as Record<string, string>).calcul"
+                                    class="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-3 text-sm text-rose-900"
+                                >
+                                    <CircleAlert class="mt-0.5 h-4 w-4 shrink-0" />
+                                    <span>{{ (form.errors as Record<string, string>).calcul }}</span>
+                                </div>
                             </div>
                         </section>
                     </div>

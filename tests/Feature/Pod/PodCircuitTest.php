@@ -4,9 +4,9 @@ use App\Models\PodOperation;
 use App\Models\PodProduit;
 use App\Models\Role;
 use App\Models\User;
-use Database\Seeders\PodPepDepotSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\PodCircuitProduitSeeder;
 
 function podUser(string $roleSlug): User
 {
@@ -18,7 +18,7 @@ function podUser(string $roleSlug): User
 
 function soumettrePep(User $agence): PodOperation
 {
-    $produit = PodProduit::query()->where('code', 'PEP-DEP')->firstOrFail();
+    $produit = PodProduit::query()->where('code', PodCircuitProduitSeeder::CODE)->firstOrFail();
 
     test()->actingAs($agence)->post('/pod/operations', [
         'pod_produit_id' => $produit->id,
@@ -35,7 +35,7 @@ function soumettrePep(User $agence): PodOperation
 
 beforeEach(function () {
     Storage::fake('local');
-    $this->seed(PodPepDepotSeeder::class);
+    $this->seed(PodCircuitProduitSeeder::class);
 });
 
 test('la soumission crée le dossier à l’étape Crédit / Risque avec la pièce jointe', function () {
@@ -48,7 +48,7 @@ test('la soumission crée le dossier à l’étape Crédit / Risque avec la piè
 });
 
 test('la pièce obligatoire manquante bloque la soumission', function () {
-    $produit = PodProduit::query()->where('code', 'PEP-DEP')->firstOrFail();
+    $produit = PodProduit::query()->where('code', PodCircuitProduitSeeder::CODE)->firstOrFail();
 
     $this->actingAs(podUser('pep_agence'))->post('/pod/operations', [
         'pod_produit_id' => $produit->id,
@@ -60,7 +60,7 @@ test('la pièce obligatoire manquante bloque la soumission', function () {
 });
 
 test('un rôle hors écran 1 ne peut pas initier', function () {
-    $produit = PodProduit::query()->where('code', 'PEP-DEP')->firstOrFail();
+    $produit = PodProduit::query()->where('code', PodCircuitProduitSeeder::CODE)->firstOrFail();
 
     $this->actingAs(podUser('credit_risque'))->post('/pod/operations', [
         'pod_produit_id' => $produit->id,

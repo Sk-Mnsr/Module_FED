@@ -33,8 +33,12 @@ final class PodScriptRegistry
             'description' => 'Somme montant_demande + frais_ht.',
         ],
         'requete' => [
-            'label' => 'Requête SQL',
-            'description' => 'Texte SQL saisi sur le produit. Il est conservé, sans exécution.',
+            'label' => 'Requête SQL Flexcube',
+            'description' => 'SELECT Oracle Flexcube exécuté à la recherche (variables :CODE = champs saisis).',
+        ],
+        'cache_prets' => [
+            'label' => 'Cache local des prêts',
+            'description' => 'Lecture de pod_cache_prets (snapshot matin) à partir du n° de prêt.',
         ],
     ];
 

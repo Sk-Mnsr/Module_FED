@@ -12,6 +12,7 @@ use App\Models\PodProduitEcran;
 use App\Models\PodProduitScript;
 use App\Models\PodTrancheFrais;
 use App\Models\Role;
+use App\Services\Integrations\FlexcubePretCacheSync;
 use App\Services\Integrations\FlexcubeQueryRunner;
 use App\Support\PodFicheParametrageImport;
 use App\Support\PodProduitAuditor;
@@ -24,6 +25,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use RuntimeException;
 
 class PodProduitController extends Controller
 {
@@ -271,6 +273,24 @@ class PodProduitController extends Controller
         return redirect()->back()->with('success', 'Taux TAF par défaut enregistré.');
     }
 
+    public function syncCachePrets(FlexcubePretCacheSync $sync): RedirectResponse
+    {
+        try {
+            $sync->lancerEnFile();
+        } catch (RuntimeException $e) {
+            return redirect()->back()->with('error', 'Synchronisation Flexcube impossible : '.$e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->back()->with('error', 'Synchronisation Flexcube échouée. Contactez le support.');
+        }
+
+        return redirect()->back()->with(
+            'success',
+            'Synchronisation TABLE PRETS lancée en arrière-plan. La page se mettra à jour à la fin.',
+        );
+    }
+
     public function importForm(): InertiaResponse
     {
         return Inertia::render('Pod/Import', [
@@ -501,7 +521,7 @@ class PodProduitController extends Controller
             }
             $opts = $champ['options'] ?? [];
             if (empty($opts['table_code']) || empty($opts['colonne_valeur']) || empty($opts['colonne_libelle'])) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     "champs.{$i}.options.table_code" => 'Pour un champ Table, renseignez la table, la colonne valeur et la colonne libellé.',
                 ]);
             }
@@ -511,7 +531,7 @@ class PodProduitController extends Controller
             ->map(fn ($c) => strtoupper(trim((string) ($c['code'] ?? ''))))
             ->filter();
         if ($codes->count() !== $codes->unique()->count()) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'champs' => 'Chaque code de champ doit être unique sur le produit.',
             ]);
         }
@@ -550,7 +570,7 @@ class PodProduitController extends Controller
             }
             try {
                 FlexcubeQueryRunner::assertLectureSeule($requete);
-            } catch (\RuntimeException $e) {
+            } catch (RuntimeException $e) {
                 throw ValidationException::withMessages([
                     "scripts.{$i}.code" => 'Script « '.($script['code'] ?? '').' » : '.$e->getMessage(),
                 ]);

@@ -261,6 +261,21 @@ const soldeApresFrais = computed(() => {
     return v === null || v === undefined ? null : Number(v);
 });
 
+/** Les champs grisés sont remplis par Flexcube côté serveur : on ne les affiche pas dans les formulaires. */
+const champsAction = computed(() => props.action.champs.filter((c) => !c.gris));
+const champsReprise = computed(() => props.reprise.champs.filter((c) => !c.gris));
+
+type Controle = { etape: string | null; date: string; valeurs: Record<string, string | number | null> };
+
+const controles = computed<Controle[]>(() => (props.operation.calcul_detail as { controles?: Controle[] } | null)?.controles ?? []);
+const dernierControle = computed(() => controles.value.at(-1) ?? null);
+const couvertureKo = computed(() => ['INSUFFISANTE', 'IMPOSSIBLE'].includes(String(dernierControle.value?.valeurs.COUVERTURE ?? '')));
+const libellesChamps = computed<Record<string, string>>(() =>
+    Object.fromEntries(props.circuit.flatMap((s) => s.champs.map((c) => [c.code, c.libelle]))),
+);
+const valeurControle = (v: string | number | null | undefined) =>
+    typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v))) ? fmt(v) : affichage(v);
+
 const placeholderComptes = computed(() => props.operation.lignes.filter((l) => /X{3,}/i.test(l.compte)));
 const hasMontants = computed(() => Number(props.operation.total_client) > 0 || props.operation.lignes.some((l) => Number(l.montant) > 0));
 
@@ -423,6 +438,52 @@ const inputClass = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3
                             </p>
                         </div>
 
+                        <section v-if="dernierControle" :class="sectionShell">
+                            <div :class="sectionHead">
+                                <h2 class="text-sm font-semibold text-slate-900">Contrôle de couverture</h2>
+                                <p class="text-xs text-slate-500">
+                                    Relu dans Flexcube à chaque étape · dernier contrôle : {{ dernierControle.etape || '—' }}, {{ fmtDate(dernierControle.date) }}
+                                </p>
+                            </div>
+                            <div class="p-5">
+                                <div
+                                    class="mb-4 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold"
+                                    :class="couvertureKo ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'"
+                                >
+                                    <AlertTriangle v-if="couvertureKo" class="h-4 w-4 shrink-0" />
+                                    <CheckCircle2 v-else class="h-4 w-4 shrink-0" />
+                                    Couverture {{ String(dernierControle.valeurs.COUVERTURE ?? '—').toLowerCase() }}
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full text-sm">
+                                        <thead class="text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            <tr>
+                                                <th class="py-2 pr-4">Étape</th>
+                                                <th v-for="code in Object.keys(dernierControle.valeurs)" :key="code" class="py-2 pr-4 text-right">
+                                                    {{ libellesChamps[code] || code }}
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="(ctl, i) in controles" :key="i" class="border-t border-slate-100">
+                                                <td class="py-2 pr-4">
+                                                    <p class="font-medium text-slate-900">{{ ctl.etape || '—' }}</p>
+                                                    <p class="text-xs text-slate-500">{{ fmtDate(ctl.date) }}</p>
+                                                </td>
+                                                <td
+                                                    v-for="code in Object.keys(dernierControle.valeurs)"
+                                                    :key="code"
+                                                    class="py-2 pr-4 text-right font-medium tabular-nums text-slate-900"
+                                                >
+                                                    {{ valeurControle(ctl.valeurs[code]) }}
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </section>
+
                         <section
                             v-for="s in circuit.filter((e) => e.champs.length)"
                             :key="`data-${s.index}`"
@@ -506,7 +567,7 @@ const inputClass = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3
                             </div>
                             <div class="space-y-4 p-5">
                                 <DynamicFieldInput
-                                    v-for="c in action.champs"
+                                    v-for="c in champsAction"
                                     :key="c.code"
                                     :champ="c"
                                     :model-value="etapeForm.champs_saisis[c.code] ?? null"
@@ -565,7 +626,7 @@ const inputClass = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3
                             </div>
                             <div class="space-y-4 p-5">
                                 <DynamicFieldInput
-                                    v-for="c in reprise.champs"
+                                    v-for="c in champsReprise"
                                     :key="c.code"
                                     :champ="c"
                                     :model-value="repriseForm.champs_saisis[c.code] ?? null"

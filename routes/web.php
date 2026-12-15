@@ -32,21 +32,17 @@ use App\Http\Controllers\CategorieDepenseController;
 use App\Http\Controllers\CGFedController;
 use App\Http\Controllers\ComiteController;
 use App\Http\Controllers\Configuration\AgenceController;
-use App\Http\Controllers\Configuration\ZoneController;
 use App\Http\Controllers\Configuration\ApporteurAffaireController;
 use App\Http\Controllers\Configuration\ArticleController;
 use App\Http\Controllers\Configuration\CategorieController;
 use App\Http\Controllers\Configuration\FamilleController;
 use App\Http\Controllers\Configuration\SousCategorieController;
+use App\Http\Controllers\Configuration\ZoneController;
 use App\Http\Controllers\DafFedController;
 use App\Http\Controllers\DemandeApprovisionnementController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DgaFedController;
 use App\Http\Controllers\EcritureComptableController;
-use App\Http\Controllers\ReconciliationFlexcubeController;
-use App\Http\Controllers\Reconciliation\PartenaireController;
-use App\Http\Controllers\Reconciliation\ReconciliationController;
-use App\Http\Controllers\Reconciliation\HistoriqueController;
 use App\Http\Controllers\EvaluationController;
 use App\Http\Controllers\FacilitiesFedController;
 use App\Http\Controllers\FedController;
@@ -65,10 +61,14 @@ use App\Http\Controllers\Monetique\VenteController;
 use App\Http\Controllers\N1FedController;
 use App\Http\Controllers\OffreController;
 use App\Http\Controllers\OperationDiverseController;
-use App\Http\Controllers\PodProduitController;
-use App\Http\Controllers\PodOperationController;
 use App\Http\Controllers\PodDataTableController;
+use App\Http\Controllers\PodOperationController;
+use App\Http\Controllers\PodProduitController;
 use App\Http\Controllers\PublicSoumissionController;
+use App\Http\Controllers\Reconciliation\HistoriqueController;
+use App\Http\Controllers\Reconciliation\PartenaireController;
+use App\Http\Controllers\Reconciliation\ReconciliationController;
+use App\Http\Controllers\ReconciliationFlexcubeController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\TypeDepenseController;
@@ -304,6 +304,9 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('produits/{produit}', [PodProduitController::class, 'destroy'])->name('produits.destroy');
         Route::post('produits/{produit}/statut', [PodProduitController::class, 'updateStatut'])->name('produits.statut');
         Route::post('parametres/taux-taf', [PodProduitController::class, 'updateTauxTafDefaut'])->name('parametres.taux-taf');
+        Route::post('parametres/sync-cache-prets', [PodProduitController::class, 'syncCachePrets'])
+            ->middleware('throttle:2,10')
+            ->name('parametres.sync-cache-prets');
         Route::get('import', [PodProduitController::class, 'importForm'])->name('import');
         Route::post('import', [PodProduitController::class, 'import'])->name('import.store');
 
@@ -311,6 +314,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('tables/create', [PodDataTableController::class, 'create'])->name('tables.create');
         Route::post('tables', [PodDataTableController::class, 'store'])->name('tables.store');
         Route::get('tables/options/{code}', [PodDataTableController::class, 'options'])->name('tables.options');
+        Route::get('tables/cache-prets', [PodDataTableController::class, 'showCachePrets'])->name('tables.cache-prets');
         Route::get('tables/{podDataTable}', [PodDataTableController::class, 'show'])->name('tables.show');
         Route::get('tables/{podDataTable}/edit', [PodDataTableController::class, 'edit'])->name('tables.edit');
         Route::put('tables/{podDataTable}', [PodDataTableController::class, 'update'])->name('tables.update');

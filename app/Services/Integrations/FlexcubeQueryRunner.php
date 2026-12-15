@@ -24,7 +24,7 @@ class FlexcubeQueryRunner
      * @param  array<string, scalar|null>  $binds
      * @return list<array<string, mixed>>
      */
-    public function select(string $sql, array $binds = [], int $maxRows = 50): array
+    public function select(string $sql, array $binds = [], int $maxRows = 50, int $timeoutSeconds = 60): array
     {
         $sql = self::assertLectureSeule($sql);
         $attendus = self::bindNames($sql);
@@ -44,7 +44,7 @@ class FlexcubeQueryRunner
         try {
             return extension_loaded('oci8')
                 ? $this->selectOci8($sql, $valeurs, $maxRows)
-                : $this->selectPython($sql, $valeurs, $maxRows);
+                : $this->selectPython($sql, $valeurs, $maxRows, $timeoutSeconds);
         } catch (RuntimeException $e) {
             Log::warning('FlexcubeQueryRunner: requête en échec', ['error' => $e->getMessage()]);
             throw $e;
@@ -160,7 +160,7 @@ class FlexcubeQueryRunner
      * @param  array<string, string|null>  $binds
      * @return list<array<string, mixed>>
      */
-    private function selectPython(string $sql, array $binds, int $maxRows): array
+    private function selectPython(string $sql, array $binds, int $maxRows, int $timeoutSeconds): array
     {
         $python = $this->pythonBinary();
         $script = base_path('scripts/flexcube_query.py');
@@ -182,14 +182,14 @@ class FlexcubeQueryRunner
             'sql' => $sql,
             'binds' => (object) $binds,
             'max_rows' => $maxRows,
-            'timeout_ms' => 30000,
+            'timeout_ms' => max(1000, $timeoutSeconds * 1000),
         ], JSON_UNESCAPED_UNICODE);
 
         if ($payload === false) {
             throw new RuntimeException('Impossible d’encoder la requête Oracle.');
         }
 
-        $result = Process::timeout(60)->input($payload)->run([$python, $script]);
+        $result = Process::timeout($timeoutSeconds + 30)->input($payload)->run([$python, $script]);
         $decoded = json_decode(trim($result->output()), true);
 
         if (! is_array($decoded)) {

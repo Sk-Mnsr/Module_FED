@@ -50,6 +50,7 @@ class PodProduit extends Model
         'frais_max',
         'taux_taf',
         'base_calcul',
+        'regles',
         'notes',
         'statut',
         'actif',
@@ -65,6 +66,7 @@ class PodProduit extends Model
             'frais_min' => 'decimal:2',
             'frais_max' => 'decimal:2',
             'taux_taf' => 'decimal:4',
+            'regles' => 'array',
             'actif' => 'boolean',
         ];
     }

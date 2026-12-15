@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PodCachePret;
 use App\Models\PodDataTable;
 use App\Models\PodDataTableColumn;
 use App\Models\PodDataTableRow;
+use App\Services\Integrations\FlexcubePretCacheSync;
 use App\Support\PodDataTableImport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -65,10 +67,85 @@ class PodDataTableController extends Controller
                 'edit_url' => route('pod.tables.edit', $t),
             ]);
 
+        $etat = FlexcubePretCacheSync::etat();
+        $cacheVisible = $this->cachePretsCorrespondAuFiltre($q);
+
         return Inertia::render('Pod/Tables/Index', [
             'tables' => $tables,
             'filters' => ['q' => $q],
+            'cachePrets' => $cacheVisible ? [
+                'code' => 'TABLE PRETS',
+                'libelle' => 'Table prêts',
+                'description' => null,
+                'actif' => ($etat['last_status'] ?? '') === 'ok' || ($etat['total'] ?? 0) > 0,
+                'columns_count' => 27,
+                'rows_count' => $etat['total'],
+                'last_at' => $etat['last_at'],
+                'last_status' => $etat['last_status'],
+                'show_url' => route('pod.tables.cache-prets'),
+            ] : null,
         ]);
+    }
+
+    public function showCachePrets(Request $request): InertiaResponse
+    {
+        $q = trim((string) $request->input('q', ''));
+
+        $prets = PodCachePret::query()
+            ->when($q !== '', function ($query) use ($q) {
+                $term = '%'.$q.'%';
+                $query->where(function ($w) use ($term) {
+                    $w->where('no_pret', 'like', $term)
+                        ->orWhere('matricule_client', 'like', $term)
+                        ->orWhere('nom_client', 'like', $term)
+                        ->orWhere('compte', 'like', $term)
+                        ->orWhere('code_agence', 'like', $term);
+                });
+            })
+            ->orderBy('no_pret')
+            ->paginate(25)
+            ->withQueryString()
+            ->through(fn (PodCachePret $p) => [
+                'no_pret' => $p->no_pret,
+                'code_agence' => $p->code_agence,
+                'nom_agence' => $p->nom_agence,
+                'matricule_client' => $p->matricule_client,
+                'nom_client' => $p->nom_client,
+                'telephone' => $p->telephone,
+                'compte' => $p->compte,
+                'type_pret' => $p->type_pret,
+                'statut_pret' => $p->statut_pret,
+                'statut_declassement' => $p->statut_declassement,
+                'charge_affaire' => $p->charge_affaire,
+                'cpt_pep' => $p->cpt_pep,
+                'cpt_depot_garantie' => $p->cpt_depot_garantie,
+                'montant_capital_accorde' => $p->montant_capital_accorde,
+                'encours_total' => $p->encours_total,
+                'synced_at' => $p->synced_at?->toIso8601String(),
+            ]);
+
+        return Inertia::render('Pod/Tables/ShowCachePrets', [
+            'etat' => FlexcubePretCacheSync::etat(),
+            'prets' => $prets,
+            'filters' => ['q' => $q],
+        ]);
+    }
+
+    private function cachePretsCorrespondAuFiltre(string $q): bool
+    {
+        if ($q === '') {
+            return true;
+        }
+
+        $needle = mb_strtolower($q);
+
+        foreach (['table prets', 'table prêts', 'pod_cache_prets', 'cache prêts', 'cache prets', 'flexcube', 'prêt', 'pret'] as $haystack) {
+            if (str_contains(mb_strtolower($haystack), $needle) || str_contains($needle, mb_strtolower($haystack))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function create(): InertiaResponse

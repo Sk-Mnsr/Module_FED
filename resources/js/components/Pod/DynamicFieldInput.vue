@@ -18,6 +18,12 @@ export type ChampDef = {
         min?: number | string | null;
         max?: number | string | null;
         decimales?: number | null;
+        /** Regroupement visuel (Client, Prêt, Couverture…). */
+        section?: string | null;
+        /** Lecture seule : valeur mise en avant (vert). */
+        mise_en_avant?: boolean;
+        /** Lecture seule : valeur en alerte (rouge) si elle figure dans la liste, ou si « >0 » et positive. */
+        alerte_si?: string[] | '>0';
         valeurs?: Array<{
             code: string;
             libelle: string;

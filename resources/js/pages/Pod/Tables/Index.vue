@@ -17,6 +17,18 @@ type TableRow = {
     edit_url: string;
 };
 
+type CachePretsRow = {
+    code: string;
+    libelle: string;
+    description: string | null;
+    actif: boolean;
+    columns_count: number;
+    rows_count: number;
+    last_at: string | null;
+    last_status: string | null;
+    show_url: string;
+};
+
 const props = defineProps<{
     tables: {
         data: TableRow[];
@@ -24,6 +36,7 @@ const props = defineProps<{
         total: number;
     };
     filters: { q?: string };
+    cachePrets: CachePretsRow | null;
 }>();
 
 const breadcrumbs = [
@@ -37,7 +50,11 @@ const applyFilters = () => {
     router.get('/pod/tables', { q: q.value || undefined }, { preserveState: true, replace: true });
 };
 
-const totalLabel = computed(() => (props.tables.total > 1 ? `${props.tables.total} tables` : `${props.tables.total} table`));
+const totalAffiche = computed(() => props.tables.total + (props.cachePrets ? 1 : 0));
+const totalLabel = computed(() => (totalAffiche.value > 1 ? `${totalAffiche.value} tables` : `${totalAffiche.value} table`));
+const vide = computed(() => props.tables.data.length === 0 && !props.cachePrets);
+
+const fmtDateSync = (v: string | null) => (v ? new Date(v).toLocaleString('fr-FR') : 'jamais');
 </script>
 
 <template>
@@ -88,6 +105,48 @@ const totalLabel = computed(() => (props.tables.total > 1 ? `${props.tables.tota
                         </thead>
                         <tbody>
                             <tr
+                                v-if="cachePrets"
+                                class="border-t border-slate-100 bg-amber-50/40 transition hover:bg-amber-50/70"
+                            >
+                                <td class="px-5 py-4">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                                            {{ cachePrets.code }}
+                                        </span>
+                                        <span
+                                            class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-amber-900 uppercase ring-1 ring-amber-200"
+                                        >
+                                            Cache technique
+                                        </span>
+                                    </div>
+                                    <p class="mt-1.5 font-medium text-slate-900">{{ cachePrets.libelle }}</p>
+                                    <p v-if="cachePrets.last_at" class="mt-0.5 text-xs text-slate-500">
+                                        Synchro {{ fmtDateSync(cachePrets.last_at) }}
+                                    </p>
+                                </td>
+                                <td class="px-5 py-4 tabular-nums text-slate-700">{{ cachePrets.columns_count }}</td>
+                                <td class="px-5 py-4 tabular-nums text-slate-700">
+                                    {{ cachePrets.rows_count.toLocaleString('fr-FR') }}
+                                </td>
+                                <td class="px-5 py-4">
+                                    <span
+                                        class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ring-1"
+                                        :class="
+                                            cachePrets.actif
+                                                ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+                                                : 'bg-slate-100 text-slate-500 ring-slate-200'
+                                        "
+                                    >
+                                        {{ cachePrets.last_status === 'ok' ? 'Synchro OK' : cachePrets.last_status || 'Vide' }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-4 text-right">
+                                    <Link :href="cachePrets.show_url" class="text-sm font-medium text-primary hover:underline">
+                                        Ouvrir
+                                    </Link>
+                                </td>
+                            </tr>
+                            <tr
                                 v-for="t in tables.data"
                                 :key="t.id"
                                 class="border-t border-slate-100 transition hover:bg-slate-50/80"
@@ -118,7 +177,7 @@ const totalLabel = computed(() => (props.tables.total > 1 ? `${props.tables.tota
                                     </Link>
                                 </td>
                             </tr>
-                            <tr v-if="tables.data.length === 0">
+                            <tr v-if="vide">
                                 <td colspan="5" class="px-5 py-16 text-center text-slate-500">
                                     Aucune table pour cette recherche.
                                 </td>
