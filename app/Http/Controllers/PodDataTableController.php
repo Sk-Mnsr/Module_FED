@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -87,9 +88,15 @@ class PodDataTableController extends Controller
         ]);
     }
 
-    public function showCachePrets(Request $request): InertiaResponse
+    public function showCachePrets(Request $request): InertiaResponse|RedirectResponse
     {
         $q = trim((string) $request->input('q', ''));
+
+        if (! Schema::hasTable('pod_cache_prets')) {
+            return redirect()
+                ->route('pod.tables.index')
+                ->with('error', 'Table pod_cache_prets absente : lancez les migrations.');
+        }
 
         $prets = PodCachePret::query()
             ->when($q !== '', function ($query) use ($q) {

@@ -8,6 +8,7 @@ use App\Models\PodCachePret;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 /**
@@ -151,7 +152,9 @@ final class FlexcubePretCacheSync
             'last_at' => AppSetting::get(self::SETTING_LAST_AT),
             'last_count' => (int) AppSetting::get(self::SETTING_LAST_COUNT, 0),
             'last_status' => $status,
-            'total' => PodCachePret::query()->count(),
+            'total' => Schema::hasTable('pod_cache_prets')
+                ? PodCachePret::query()->count()
+                : 0,
             'en_cours' => $status === 'en_cours',
         ];
     }
